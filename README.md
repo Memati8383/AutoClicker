@@ -8,7 +8,7 @@
 
 Erişilebilirlik servisi üzerinden çalışan, tek veya çoklu hedefe sıralı tıklama yapan; yüzen paneli, ince aralık ayarları ve dahili CPS testiyle gelen bir otomasyon uygulaması.
 
-[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-v1.2-C9F55C?style=flat-square)](https://github.com/Memati8383/AutoClicker/releases/latest)
+[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-v1.3-C9F55C?style=flat-square)](https://github.com/Memati8383/AutoClicker/releases/latest)
 [![Lisans](https://img.shields.io/badge/lisans-MIT-3DA639?style=flat-square)](LICENSE)
 [![API](https://img.shields.io/badge/API-24%2B-4C8BF5?style=flat-square)](#gereksinimler)
 [![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=flat-square)](#)
