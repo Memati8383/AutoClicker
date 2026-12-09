@@ -151,6 +151,26 @@ object Lang {
             "language" to "Dil",
             "share_subtitle" to "Arkadaşlarınla paylaş",
             "exit_subtitle" to "Uygulamadan çık",
+            "nav_cps" to "CPS",
+            "cps_title" to "CPS Testi",
+            "cps_subtitle" to "Dokunma hızını ölç, rekorunu kır.",
+            "cps_duration" to "Süre",
+            "cps_duration_hint" to "Test penceresini seç",
+            "cps_start" to "Başlamak için dokun",
+            "cps_tap_hint" to "Süre dolana kadar olabildiğince hızlı dokun",
+            "cps_unit" to "tık/sn",
+            "cps_remaining" to "Kalan",
+            "seconds" to "sn",
+            "cps_best" to "En iyi",
+            "cps_last" to "Son test",
+            "cps_taps" to "Tık",
+            "cps_new_best" to "Yeni rekor",
+            "cps_tier_slow" to "Yavaş",
+            "cps_tier_average" to "Ortalama",
+            "cps_tier_fast" to "Hızlı",
+            "cps_tier_lightning" to "Şimşek",
+            "cps_retry_hint" to "Tekrar denemek için dokun",
+            "cps_note" to "Sadece eğlence amaçlı bir ölçümdür; otomatik tıklamayı etkilemez.",
             "splash_hint" to "HASSAS OTOMATİK TIKLAMA",
         ),
         "en" to mapOf(
@@ -295,6 +315,26 @@ object Lang {
             "language" to "Language",
             "share_subtitle" to "Share with your friends",
             "exit_subtitle" to "Leave the app",
+            "nav_cps" to "CPS",
+            "cps_title" to "CPS Test",
+            "cps_subtitle" to "Measure your tap speed and beat your record.",
+            "cps_duration" to "Duration",
+            "cps_duration_hint" to "Pick the test window",
+            "cps_start" to "Tap to start",
+            "cps_tap_hint" to "Tap as fast as you can until the timer runs out",
+            "cps_unit" to "taps/s",
+            "cps_remaining" to "Left",
+            "seconds" to "s",
+            "cps_best" to "Best",
+            "cps_last" to "Last test",
+            "cps_taps" to "Taps",
+            "cps_new_best" to "New best",
+            "cps_tier_slow" to "Slow",
+            "cps_tier_average" to "Average",
+            "cps_tier_fast" to "Fast",
+            "cps_tier_lightning" to "Lightning",
+            "cps_retry_hint" to "Tap to try again",
+            "cps_note" to "For fun only — it does not affect auto clicking.",
             "splash_hint" to "PRECISION AUTO CLICKING",
         )
     )
@@ -317,6 +357,8 @@ object Lang {
     fun clicks(n: Int) = "$n ${get("click")}"
 
     fun clickCount(n: Int) = if (current == "tr") "$n tık" else "$n clicks"
+
+    fun secondsShort(n: Int) = if (current == "tr") "$n sn" else "${n}s"
 
     fun targetCount(n: Int) = "$n ${get("target")}"
 

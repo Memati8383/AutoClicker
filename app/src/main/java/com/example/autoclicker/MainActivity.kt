@@ -77,6 +77,7 @@ import com.example.autoclicker.ui.components.BrandMark
 import com.example.autoclicker.ui.components.StatusPill
 import com.example.autoclicker.ui.screens.ConfigScreen
 import com.example.autoclicker.ui.screens.ControlScreen
+import com.example.autoclicker.ui.screens.CpsTestScreen
 import com.example.autoclicker.ui.screens.MoreScreen
 import com.example.autoclicker.ui.screens.intervalLabel
 import com.example.autoclicker.ui.screens.totalMs
@@ -238,6 +239,7 @@ fun AutoClickerApp() {
                         onOpenConfig = { tab = 1 },
                     )
                     1 -> ConfigScreen(vm = vm)
+                    2 -> CpsTestScreen()
                     else -> MoreScreen(vm = vm)
                 }
             }
@@ -400,7 +402,8 @@ private fun BottomDock(
     val items = listOf(
         Triple(Lang.get("nav_control"), AppIcons.control, 0),
         Triple(Lang.get("nav_config"), AppIcons.sliders, 1),
-        Triple(Lang.get("nav_more"), AppIcons.info, 2),
+        Triple(Lang.get("nav_cps"), AppIcons.gauge, 2),
+        Triple(Lang.get("nav_more"), AppIcons.info, 3),
     )
 
     Surface(
