@@ -32,6 +32,7 @@ class AutoClickerViewModel(private val context: Context) {
         fun initTheme(context: Context) {
             val prefs = context.getSharedPreferences("autoclicker", Context.MODE_PRIVATE)
             _isDarkTheme.value = prefs.getBoolean("dark_theme", true)
+            _dismissedA11yDialog.value = prefs.getBoolean("a11y_dialog_dismissed", false)
             Lang.setLang(prefs.getString("lang", "tr") ?: "tr")
         }
 
@@ -127,6 +128,12 @@ class AutoClickerViewModel(private val context: Context) {
 
     fun checkAccessibilityService() {
         isServiceEnabled = isServiceEnabledCheck()
+    }
+
+    fun dismissA11yDialog() {
+        dismissedA11yDialog = true
+        context.getSharedPreferences("autoclicker", Context.MODE_PRIVATE)
+            .edit().putBoolean("a11y_dialog_dismissed", true).apply()
     }
 
     fun checkOverlayPermission() {

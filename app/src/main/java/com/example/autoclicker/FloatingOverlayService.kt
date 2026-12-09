@@ -2,6 +2,7 @@ package com.example.autoclicker
 
 import android.app.*
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -16,6 +17,7 @@ import android.text.TextWatcher
 import android.view.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 
 class FloatingOverlayService : Service() {
@@ -42,6 +44,8 @@ class FloatingOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startTime: Int): Int {
         if (rootView == null) showOverlay()
+        AppState.isOverlayActive = true
+        AutoClickerViewModel._isOverlayActive.value = true
         startForeground(1, buildNotification())
         return START_STICKY
     }
@@ -50,6 +54,7 @@ class FloatingOverlayService : Service() {
         removeAllTargetMarkers()
         rootView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
         AppState.isOverlayActive = false
+        AutoClickerViewModel._isOverlayActive.value = false
         super.onDestroy()
     }
 
@@ -57,19 +62,29 @@ class FloatingOverlayService : Service() {
     //  Main overlay layout
     // ──────────────────────────────────────────────
 
+    private val graphite = c(0x17, 0x1C, 0x20, 246)
+    private val graphiteHi = c(0x21, 0x27, 0x2C)
+    private val hairline = c(0x2A, 0x31, 0x38)
+    private val volt = c(0xC9, 0xF5, 0x5C)
+    private val onVolt = c(0x10, 0x14, 0x0F)
+    private val ink = c(0xE8, 0xEC, 0xE6)
+    private val mute = c(0x8D, 0x9A, 0x95)
+    private val alarmFg = c(0xF2, 0xA0, 0xA0)
+    private val amber = c(0xE8, 0xB4, 0x5C)
+
     private fun showOverlay() {
         rootView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(8))
+            setPadding(dp(6), dp(7), dp(6), dp(9))
             gravity = Gravity.CENTER_HORIZONTAL
-            background = roundedBg(c(0x20, 0x20, 0x20, 240), dp(20))
+            background = surfaceBg(graphite, dp(24), hairline)
+            elevation = dp(10).toFloat()
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
         rootView!!.addView(createHandle())
 
-        val btnSize = dp(48)
-        val startBtn = circleBtn("▶", Color.WHITE, c(0x43, 0xA0, 0x47), btnSize)
+        val startBtn = iconBtn(R.drawable.ic_play, onVolt, volt, 52, 26, Lang.get("start"))
         startBtn.setOnClickListener {
             val s = AutoClickerAccessibilityService.instance
             if (s == null) {
@@ -105,12 +120,12 @@ class FloatingOverlayService : Service() {
         rootView!!.addView(startBtn)
 
         // Multi-target buttons - add/remove targets
-        val addBtn = circleBtn("+", Color.WHITE, c(0x37, 0x5F, 0x5F), btnSize) {
+        val addBtn = iconBtn(R.drawable.ic_add, ink, graphiteHi, 40, 20, Lang.get("add_target")) {
             AutoClickerViewModel.addTarget()
             showTargetMarkers()
             updateTargetCount()
         }
-        val removeBtn = circleBtn("−", c(0xEF, 0x9A, 0x9A), c(0x4F, 0x3F, 0x3F), btnSize) {
+        val removeBtn = iconBtn(R.drawable.ic_remove, mute, graphiteHi, 40, 20, Lang.get("remove_target")) {
             AutoClickerViewModel.removeLastTarget()
             showTargetMarkers()
             updateTargetCount()
@@ -126,38 +141,42 @@ class FloatingOverlayService : Service() {
         rootView!!.addView(removeBtn)
         updateMultiBtns()
 
-        rootView!!.addView(circleBtn("⚙", Color.WHITE, c(0x25, 0x65, 0xC0), btnSize) { enterSettingsMode() })
-        rootView!!.addView(circleBtn("✕", c(0xEF, 0x9A, 0x9A), c(0x4E, 0x2E, 0x2E), btnSize) { stopSelf() })
+        rootView!!.addView(iconBtn(R.drawable.ic_settings, ink, graphiteHi, 44, 22, Lang.get("settings")) { enterSettingsMode() })
+        rootView!!.addView(iconBtn(R.drawable.ic_close, mute, graphiteHi, 44, 22, Lang.get("close")) { stopSelf() })
 
         // Status row - click count + remaining info
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(2) }
+            ).apply { topMargin = dp(3) }
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val clickCountText = TextView(this).apply {
             text = Lang.clickCount(0)
-            setTextColor(c(0x90, 0xA4, 0xAE))
+            setTextColor(mute)
             textSize = 10f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
         }
         statusRow.addView(clickCountText)
         val remainingText = TextView(this).apply {
             text = ""
-            setTextColor(c(0xFF, 0xBB, 0x44))
+            setTextColor(amber)
             textSize = 10f
+            typeface = Typeface.MONOSPACE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
+            ).apply { leftMargin = dp(6) }
         }
         statusRow.addView(remainingText)
         rootView!!.addView(statusRow)
 
         targetCountText = TextView(this).apply {
             text = Lang.targetCount(AppState.targets.size)
-            setTextColor(c(0x90, 0xA4, 0xAE))
+            setTextColor(mute)
             textSize = 10f
+            typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -181,7 +200,7 @@ class FloatingOverlayService : Service() {
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            x = dp(8); y = dp(80)
+            x = dp(10); y = dp(132)
             gravity = Gravity.TOP or Gravity.LEFT
         }
 
@@ -194,8 +213,8 @@ class FloatingOverlayService : Service() {
             override fun run() {
                 val running = AutoClickerAccessibilityService.isRunning
                 if (running) {
-                    startBtn.text = "⏹"
-                    startBtn.background = roundedBg(c(0xE5, 0x39, 0x35), dp(10))
+                    styleIconBtn(startBtn, R.drawable.ic_stop, onVolt, alarmFg, 26)
+                    startBtn.contentDescription = Lang.get("stop")
                     val count = AutoClickerAccessibilityService.clickCount
                     clickCountText.text = Lang.clickCount(count)
                     // Show remaining info
@@ -215,8 +234,8 @@ class FloatingOverlayService : Service() {
                         }
                     }
                 } else {
-                    startBtn.text = "▶"
-                    startBtn.background = roundedBg(c(0x43, 0xA0, 0x47), dp(10))
+                    styleIconBtn(startBtn, R.drawable.ic_play, onVolt, volt, 26)
+                    startBtn.contentDescription = Lang.get("start")
                     clickCountText.text = Lang.clickCount(AutoClickerAccessibilityService.clickCount)
                     remainingText.text = ""
                 }
@@ -235,11 +254,11 @@ class FloatingOverlayService : Service() {
         val half = viewSize / 2f
 
         val accentColors = listOf(
-            c(0xFF, 0x55, 0x55),  // kırmızı
-            c(0x55, 0xBB, 0xFF),  // mavi
-            c(0x66, 0xDD, 0x77),  // yeşil
-            c(0xFF, 0xBB, 0x44),  // turuncu
-            c(0xCC, 0x88, 0xFF),  // mor
+            c(0xC9, 0xF5, 0x5C),  // volt
+            c(0x8B, 0xE0, 0xB0),  // mint
+            c(0xE8, 0xB4, 0x5C),  // amber
+            c(0x8E, 0xC5, 0xF5),  // sky
+            c(0xF2, 0xA0, 0xA0),  // coral
         )
         val accent = accentColors[index % accentColors.size]
 
@@ -375,12 +394,13 @@ class FloatingOverlayService : Service() {
     }
 
     // ──────────────────────────────────────────────
-    //  Settings modal (full‑screen, toggled by ⚙)
+    //  Settings modal (full‑screen, toggled by the gear button)
     // ──────────────────────────────────────────────
 
     private fun enterSettingsMode() {
         if (modalActive) return
         modalActive = true
+        rootView?.visibility = View.GONE
 
         val ctx = this
         val isMulti = AppState.isMultiTarget
@@ -389,7 +409,7 @@ class FloatingOverlayService : Service() {
 
         // ── Backdrop + card container ──
         val modalRoot = FrameLayout(ctx).apply {
-            setBackgroundColor(Color.argb(180, 0, 0, 0))
+            setBackgroundColor(Color.argb(200, 6, 8, 10))
             setOnClickListener { dismissModal(this) }
             isFocusable = true
             isFocusableInTouchMode = true
@@ -398,9 +418,10 @@ class FloatingOverlayService : Service() {
         // ── Card ──
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg(c(0x1C, 0x1C, 0x1C), dp(20))
+            background = surfaceBg(graphite, dp(24), hairline)
             setPadding(dp(20), dp(20), dp(20), dp(20))
             setClipToOutline(true)
+            elevation = dp(14).toFloat()
         }
 
         // Scrollable content inside card
@@ -419,12 +440,16 @@ class FloatingOverlayService : Service() {
         }
         header.addView(TextView(ctx).apply {
             text = Lang.get("settings")
-            setTextColor(Color.WHITE); textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(ink); textSize = 19f; typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.01f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"; setTextColor(c(0x90, 0xA4, 0xAE)); textSize = 22f; gravity = Gravity.CENTER
-            setPadding(dp(6), dp(2), dp(6), dp(2))
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_close)
+            setColorFilter(mute)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = pillBg(graphiteHi, dp(18), null)
+            contentDescription = Lang.get("close")
             setOnClickListener { dismissModal(modalRoot) }
         })
         content.addView(header)
@@ -433,18 +458,19 @@ class FloatingOverlayService : Service() {
         content.addView(settingsLabel(Lang.get("settings_interval")))
         val intervalCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = roundedBg(c(0x2A, 0x2A, 0x2A), dp(12))
+            background = pillBg(graphiteHi, dp(14), null)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) }
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         val intervalEt = EditText(ctx).apply {
             setText(AppState.intervalValue.toString())
-            setTextColor(Color.WHITE); textSize = 15f
+            setTextColor(ink); textSize = 15f
+            typeface = Typeface.MONOSPACE
             inputType = InputType.TYPE_CLASS_NUMBER
             background = null
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
             gravity = Gravity.CENTER_VERTICAL
-            setHintTextColor(c(0x90, 0xA4, 0xAE))
+            setHintTextColor(mute)
             hint = Lang.get("hint_value")
         }
         intervalCard.addView(intervalEt)
@@ -476,9 +502,9 @@ class FloatingOverlayService : Service() {
         }
         presets.forEach { (ms, label) ->
             presetRow.addView(TextView(ctx).apply {
-                text = label; setTextColor(Color.WHITE); textSize = 12f; gravity = Gravity.CENTER
+                text = label; setTextColor(ink); textSize = 12f; gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { rightMargin = dp(4) }
-                background = roundedBg(c(0x37, 0x4F, 0x4F), dp(8))
+                background = pillBg(graphiteHi, dp(10), hairline)
                 setOnClickListener {
                     AutoClickerViewModel.setIntervalValue(ms)
                     AutoClickerViewModel.setIntervalUnit(TimeUnit.MILLISECONDS)
@@ -499,7 +525,7 @@ class FloatingOverlayService : Service() {
 
         val stopCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg(c(0x2A, 0x2A, 0x2A), dp(12))
+            background = pillBg(graphiteHi, dp(14), null)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) }
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
@@ -511,7 +537,7 @@ class FloatingOverlayService : Service() {
                 val row = stopCard.getChildAt(i) as? LinearLayout ?: continue
                 val rb = row.getChildAt(0) as? RadioButton ?: continue
                 rb.isChecked = when (idx) { 0 -> AppState.stopCondition == StopCondition.INDEFINITE; 1 -> AppState.stopCondition == StopCondition.TIME; 2 -> AppState.stopCondition == StopCondition.COUNT; else -> false }
-                row.background = if (rb.isChecked) roundedBg(c(0x15, 0x65, 0xC0, 60), dp(10)) else null
+                row.background = if (rb.isChecked) pillBg(c(0xC9, 0xF5, 0x5C, 30), dp(12), null) else null
                 idx++
             }
         }
@@ -528,8 +554,8 @@ class FloatingOverlayService : Service() {
             setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { AutoClickerViewModel.setStopCondition(StopCondition.TIME); refreshStopCard() }
         }
-        timeRow.addView(RadioButton(ctx).apply { isChecked = AppState.stopCondition == StopCondition.TIME; isEnabled = false })
-        timeRow.addView(TextView(ctx).apply { text = "${Lang.get("settings_time")}: "; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
+        timeRow.addView(RadioButton(ctx).apply { isChecked = AppState.stopCondition == StopCondition.TIME; isEnabled = false; buttonTintList = ColorStateList.valueOf(volt) })
+        timeRow.addView(TextView(ctx).apply { text = "${Lang.get("settings_time")}: "; setTextColor(ink); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
         val timeEt = numberEditText(AppState.stopValue.toString(), dp(64))
         timeEt.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -545,7 +571,7 @@ class FloatingOverlayService : Service() {
             AutoClickerViewModel.setStopUnit(next); it.text = when (next) { TimeUnit.MILLISECONDS -> "ms"; TimeUnit.SECONDS -> "sn"; TimeUnit.MINUTES -> "dk" }
             AutoClickerViewModel.setStopCondition(StopCondition.TIME); refreshStopCard()
         })
-        if (AppState.stopCondition == StopCondition.TIME) timeRow.background = roundedBg(c(0x15, 0x65, 0xC0, 60), dp(10))
+        if (AppState.stopCondition == StopCondition.TIME) timeRow.background = pillBg(c(0xC9, 0xF5, 0x5C, 30), dp(12), null)
         stopCard.addView(timeRow)
 
         // Count
@@ -555,8 +581,8 @@ class FloatingOverlayService : Service() {
             setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { AutoClickerViewModel.setStopCondition(StopCondition.COUNT); refreshStopCard() }
         }
-        countRow.addView(RadioButton(ctx).apply { isChecked = AppState.stopCondition == StopCondition.COUNT; isEnabled = false })
-        countRow.addView(TextView(ctx).apply { text = "${Lang.get("settings_clicks")}: "; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
+        countRow.addView(RadioButton(ctx).apply { isChecked = AppState.stopCondition == StopCondition.COUNT; isEnabled = false; buttonTintList = ColorStateList.valueOf(volt) })
+        countRow.addView(TextView(ctx).apply { text = "${Lang.get("settings_clicks")}: "; setTextColor(ink); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
         val countEt = numberEditText(AppState.stopValue.toString(), dp(72))
         countEt.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -564,7 +590,7 @@ class FloatingOverlayService : Service() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { s.toString().toLongOrNull()?.let { AutoClickerViewModel.setStopValue(it) } }
         })
         countRow.addView(countEt)
-        if (AppState.stopCondition == StopCondition.COUNT) countRow.background = roundedBg(c(0x15, 0x65, 0xC0, 60), dp(10))
+        if (AppState.stopCondition == StopCondition.COUNT) countRow.background = pillBg(c(0xC9, 0xF5, 0x5C, 30), dp(12), null)
         stopCard.addView(countRow)
 
         content.addView(stopCard)
@@ -574,7 +600,7 @@ class FloatingOverlayService : Service() {
             content.addView(settingsLabel(Lang.get("settings_position")))
             val posCard = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                background = roundedBg(c(0x2A, 0x2A, 0x2A), dp(12))
+                background = pillBg(graphiteHi, dp(14), null)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(16) }
                 setPadding(dp(14), dp(12), dp(14), dp(12))
             }
@@ -582,11 +608,11 @@ class FloatingOverlayService : Service() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
             }
-            posRow.addView(TextView(ctx).apply { text = "X"; setTextColor(c(0x90, 0xA4, 0xAE)); textSize = 13f; gravity = Gravity.CENTER_VERTICAL
+            posRow.addView(TextView(ctx).apply { text = "X"; setTextColor(mute); textSize = 13f; gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) } })
             val xEt = numberEditText(AppState.clickX, dp(80))
             posRow.addView(xEt)
-            posRow.addView(TextView(ctx).apply { text = "Y"; setTextColor(c(0x90, 0xA4, 0xAE)); textSize = 13f; gravity = Gravity.CENTER_VERTICAL
+            posRow.addView(TextView(ctx).apply { text = "Y"; setTextColor(mute); textSize = 13f; gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(14); rightMargin = dp(8) } })
             val yEt = numberEditText(AppState.clickY, dp(80))
             posRow.addView(yEt)
@@ -595,7 +621,7 @@ class FloatingOverlayService : Service() {
             yEt.setOnEditorActionListener { _, _, _ -> yEt.text.toString().toFloatOrNull()?.let { AutoClickerAccessibilityService.clickY = it; AppState.clickY = yEt.text.toString() }; false }
             posCard.addView(TextView(ctx).apply {
                 text = Lang.get("settings_drag")
-                setTextColor(c(0x90, 0xA4, 0xAE)); textSize = 11f
+                setTextColor(mute); textSize = 11f
             })
             content.addView(posCard)
         }
@@ -668,8 +694,9 @@ class FloatingOverlayService : Service() {
     // ── Settings helpers ──
 
     private fun settingsLabel(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(c(0x90, 0xA4, 0xAE)); textSize = 11f; typeface = Typeface.DEFAULT_BOLD
+        this.text = text.uppercase()
+        setTextColor(mute); textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.16f
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
     }
 
@@ -679,26 +706,32 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setPadding(dp(8), dp(10), dp(8), dp(10))
-            if (checked) background = roundedBg(c(0x15, 0x65, 0xC0, 50), dp(10))
+            if (checked) background = pillBg(c(0xC9, 0xF5, 0x5C, 30), dp(12), null)
             setOnClickListener { onClick() }
-            addView(RadioButton(ctx).apply { isChecked = checked; isEnabled = false })
-            addView(TextView(ctx).apply { text = label; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
+            addView(RadioButton(ctx).apply {
+                isChecked = checked
+                isEnabled = false
+                buttonTintList = ColorStateList.valueOf(volt)
+            })
+            addView(TextView(ctx).apply { text = label; setTextColor(ink); textSize = 14f; gravity = Gravity.CENTER_VERTICAL })
         }
     }
 
     private fun unitToggleBtn(text: String, onClick: (TextView) -> Unit): TextView = TextView(this).apply {
         this.text = text
-        setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(dp(40), dp(34))
-        background = roundedBg(c(0x37, 0x4F, 0x4F), dp(8))
+        setTextColor(onVolt); textSize = 13f; gravity = Gravity.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        layoutParams = LinearLayout.LayoutParams(dp(42), dp(34))
+        background = pillBg(volt, dp(10), null)
         setOnClickListener { onClick(this) }
     }
 
     private fun numberEditText(default: String, width: Int): EditText = EditText(this).apply {
         setText(default)
-        setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
+        setTextColor(ink); textSize = 15f; gravity = Gravity.CENTER
+        typeface = Typeface.MONOSPACE
         inputType = InputType.TYPE_CLASS_NUMBER
-        background = roundedBg(c(0x2A, 0x2A, 0x2A), dp(8))
+        background = pillBg(graphiteHi, dp(10), hairline)
         layoutParams = LinearLayout.LayoutParams(width, dp(38)).apply { rightMargin = dp(4); gravity = Gravity.CENTER_VERTICAL }
     }
 
@@ -713,7 +746,7 @@ class FloatingOverlayService : Service() {
                 topMargin = dp(4)
                 bottomMargin = dp(6)
             }
-            background = roundedBg(c(0x61, 0x61, 0x61, 80), dp(8))
+            background = roundedBg(c(0x4A, 0x52, 0x58, 140), dp(8))
             setOnTouchListener { _, event ->
                 if (!panelDraggable) return@setOnTouchListener false
                 when (event.action) {
@@ -739,34 +772,33 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun circleBtn(text: String, textColor: Int, bgColor: Int, size: Int, onClick: (() -> Unit)? = null): TextView {
-        return TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                bottomMargin = dp(6); gravity = Gravity.CENTER_HORIZONTAL
+    private fun iconBtn(
+        iconRes: Int,
+        tint: Int,
+        bgColor: Int,
+        size: Int,
+        radius: Int,
+        desc: String,
+        onClick: (() -> Unit)? = null,
+    ): ImageView {
+        return ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply {
+                bottomMargin = dp(7); gravity = Gravity.CENTER_HORIZONTAL
             }
-            this.text = text
-            setTextColor(textColor)
-            textSize = 20f
-            gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            background = roundedBg(bgColor, size / 2)
-            elevation = dp(3).toFloat()
-            contentDescription = when (text) {
-                "▶" -> Lang.get("start")
-                "⏹" -> Lang.get("stop")
-                "+" -> Lang.get("add_target")
-                "−" -> Lang.get("remove_target")
-                "⚙" -> Lang.get("settings")
-                "✕" -> Lang.get("close")
-                else -> text
-            }
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setImageResource(iconRes)
+            setColorFilter(tint)
+            background = pillBg(bgColor, dp(radius), null)
+            contentDescription = desc
+            isClickable = true
+            isFocusable = true
             if (onClick != null) setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 onClick()
             }
             setOnTouchListener { _, event ->
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> animate().scaleX(0.84f).scaleY(0.84f).setDuration(80).start()
+                    MotionEvent.ACTION_DOWN -> animate().scaleX(0.86f).scaleY(0.86f).setDuration(80).start()
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                     }
@@ -774,6 +806,12 @@ class FloatingOverlayService : Service() {
                 false
             }
         }
+    }
+
+    private fun styleIconBtn(btn: ImageView, iconRes: Int, tint: Int, bgColor: Int, radius: Int) {
+        btn.setImageResource(iconRes)
+        btn.setColorFilter(tint)
+        btn.background = pillBg(bgColor, dp(radius), null)
     }
 
     // ──────────────────────────────────────────────
@@ -785,6 +823,17 @@ class FloatingOverlayService : Service() {
     private fun roundedBg(color: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply { setColor(color); setCornerRadius(radius.toFloat()) }
     }
+
+    private fun pillBg(color: Int, radius: Int, stroke: Int?): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+    }
+
+    private fun surfaceBg(color: Int, radius: Int, stroke: Int): GradientDrawable =
+        pillBg(color, radius, stroke)
 
     private fun c(r: Int, g: Int, b: Int, a: Int = 255): Int = Color.argb(a, r, g, b)
 
